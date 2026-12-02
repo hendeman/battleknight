@@ -1434,11 +1434,17 @@ def activate_karma(skill, count):
 
                 day_karma = int(karma_info.get('value') / point_karma)
 
-                if day_karma > 0:
-                    p_log(f"Кармы хватит на {day_karma} дней")
-                else:
-                    p_log(f"Недостаточно кармы")
+                if day_karma <= 0:
+                    p_log("Недостаточно кармы")
                     break
+
+                if (day_karma == 1 and
+                        point_karma < karma[type_karma][skill]["point"]
+                        and get_config_value("bug_karma_ley")):
+                    p_log("Баг Эхо Лей. Для активации силы по скидке кармы должно быть больше дефолтного значения")
+                    break
+
+                p_log(f"Кармы хватит на {day_karma} дней")
 
                 # проверка таймера
                 progressbar_time = progressbar_ends(soup)
