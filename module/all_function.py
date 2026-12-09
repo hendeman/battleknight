@@ -484,7 +484,6 @@ def availability_id(user_id, not_token=False):
 # _____________________ создание, загрузка и копия файла JSON __________________________________________
 
 def save_json_file(dct: dict, path: str, name_file: str):
-    os.makedirs(path, exist_ok=True)
     file_path = os.path.join(path, name_file)
     normalized_path = os.path.normpath(file_path)
     with open(file_path, "w", encoding="utf-8-sig") as f:
@@ -613,8 +612,9 @@ def get_name_companion(dct, id_find: int):
         if not data_helper:
             continue
         for item in data_helper:
-            if item.get('item_id') == str(id_find):
+            if str(item.get('item_id')) == str(id_find):  # оба значения приведены к строке
                 return item.get('item_fullName')
+    p_log(f"Не удалось найти id_find={id_find}", level='warning')
 
 
 def all_party(a: dict, b: dict) -> dict:
