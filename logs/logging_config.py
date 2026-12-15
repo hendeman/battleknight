@@ -1,3 +1,4 @@
+import logging
 import multiprocessing
 from typing import Union
 
@@ -18,8 +19,10 @@ class LoggingSystemManager:
         return self.queue, self.logging_process, self.translate
 
     def __exit__(self, exc_type, exc_val, exc_tb):
+        if exc_type is not None:
+            logging.error("Необработанное исключение", exc_info=(exc_type, exc_val, exc_tb))
         self._cleanup_logging_system()
-        return None
+        return None  # исключение продолжится, но уже после записи в лог
 
     def _setup_logging_system(self):
         from module.all_function import get_config_value
