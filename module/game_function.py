@@ -6,7 +6,7 @@ import threading
 from enum import Enum, auto
 from functools import wraps
 from json import JSONDecodeError
-from typing import Union, Tuple
+from typing import Union, Tuple, List, Optional
 from time import sleep
 import time
 import random
@@ -869,10 +869,16 @@ def get_item_market():
     p_log('Нет ключей в продаже')
 
 
-def get_item_loot(item_name):
+def get_item_loot(item_name: str) -> Optional[List[str]]:
+    """
+    Функция для получения информации из сундука добычи. Имя для поиска item_name
+    :param item_name: Название элемента для поиска. Доступно: ring, key, christmas, points
+    :return: Список с найденными id, например ['918989639', '919036980', '919074907', '919074911', '919112231']
+    """
     dct_loot = {"ring": r'itemRing\d+',
                 "key": r'itemClue\d+_closed',
-                "christmas": ['itemFastingPeriodSalt', 'itemFastingPeriodBread', 'itemFastingPeriodNuts']}
+                "christmas": ['itemFastingPeriodSalt', 'itemFastingPeriodBread', 'itemFastingPeriodNuts'],
+                "points": ['itemFastingPeriodFish', 'itemFastingPeriodMeat']}
     soup = BeautifulSoup(make_request(url_loot).text, 'lxml')
     items_loot = soup.find(id='lootContent')
     item_list = {}
@@ -901,12 +907,29 @@ def get_item_loot(item_name):
 
 # ____________________________ Основная функция покупки ключа на рынке ____________________________________
 
-def move_item(how='buy', name='key', rand=True):
+def move_item(how='buy',
+              name='key',
+              count_elements=None,
+              inventory_number=None,
+              rand=True) -> Optional[int]:
+    """
+    Функция для покупки на рынке или перемещения предмета из сундука добычи
+    :param how: Режим buy-покупка, loot-перемещение
+    :param name: Название предмета. Для покупки только простой ключ. Для перемещения ring, key, christmas, points
+    :param count_elements: Сколько предметов переместить. None — без ограничения
+    :param inventory_number: Номер сумки. Если None все сумки
+    :param rand: Рандомная ячейка в сумке для перемещения
+    :return: Int or None
+    """
+    remainder = None
     id_key = get_item_loot(name) if how == 'loot' else get_item_market()
     if id_key:
-        inventory = get_inventory_slots(get_config_value(key='searching_slots_bag'))
+        if count_elements is not None and count_elements > len(id_key):
+            remainder = count_elements - len(id_key)
+        inventory = inventory_number or get_inventory_slots(get_config_value(key='searching_slots_bag'))
         free_coord = get_free_coord(inventory)
-        for item in id_key:
+        items = id_key if count_elements is None else id_key[:count_elements]
+        for item in items:
             dct_coor = choose_random_coor(free_coord, rand)
             if dct_coor:
                 inv, coor = next(iter(dct_coor.items()))
@@ -922,11 +945,13 @@ def move_item(how='buy', name='key', rand=True):
                         f'&inventory={inv}&width={coor[1]}&depth={coor[0]}&type=tmp')
                     make_request(url_loot_item)
             else:
+                remainder = None
                 break
             free_coord[inv].remove(coor)  # Удаляем кортеж из списка
             if not free_coord[inv]:  # Если список стал пустым
                 del free_coord[inv]  # Удаляем ключ из словаря
             sleep(2)
+    return remainder
 
 
 # _______________________ Покупка кольца на аукционе за все серебро _____________________________
@@ -1200,8 +1225,15 @@ def register_joust():
 
 def main_buy_potion(count_points):
     all_points = len(get_all_items("points", 1))  # получение количества баночек в сумке 1
+    need_points = count_points - all_points
     if all_points < count_points:
-        buy_potion(count_points - all_points)  # покупка необходимого количесва баночек HP
+        remaining_to_move = move_item(how='loot',
+                                      name='points',
+                                      count_elements=need_points,
+                                      inventory_number=1,
+                                      rand=False)
+        if remaining_to_move:
+            buy_potion(remaining_to_move)  # покупка необходимого количесва баночек HP
     else:
         p_log("В сумке достаточное количество баночек здоровья")
 
