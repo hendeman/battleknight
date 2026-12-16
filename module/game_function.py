@@ -6,7 +6,7 @@ import threading
 from enum import Enum, auto
 from functools import wraps
 from json import JSONDecodeError
-from typing import Union, Tuple, List, Optional
+from typing import Union, Tuple, List, Optional, Dict
 from time import sleep
 import time
 import random
@@ -18,7 +18,7 @@ from requests import Response
 from logs.logs import p_log
 from module.all_function import time_sleep, wait_until, no_cache, dict_to_tuple, get_random_value, \
     get_config_value, save_json_file, load_json_file, check_name_companion, get_name_companion, format_time, \
-    current_time, save_error_html, string_to_datetime, create_pickle_file
+    current_time, save_error_html, string_to_datetime, create_pickle_file, _parse_inventories
 from module.data_pars import heals, get_status_helper, pars_healer_result, get_all_silver, pars_gold_duel, \
     check_cooldown_poit, set_name, get_id, find_item_data, get_point_mission, pars_treasury, \
     pars_stats, is_horse_travel_button_active, get_mission_point, pars_player_compare, retry_on_element_found, \
@@ -799,30 +799,23 @@ def choose_random_coor(dct, rand):
 
 # _______________________ Получаем данные заполненности инвентаря в 3 и 4 сумке _______________________________
 
-def get_inventory_slots(num_inv):
+def get_inventory_slots(num_inv: Union[int, str, Tuple[int, ...], List[int]]) -> Dict[str, list]:
     """
+    Получает слоты инвентаря по номерам.
 
-    :param num_inv: int or string '3, 4'
-    :return: dict
+    :param num_inv: номер инвентаря (int), строка '3, 4', кортеж (3, 4) или список [3, 4]
+    :return: словарь {номер_инвентаря: матрица_инвентаря}
     """
-    # Определяем диапазон инвентарей
-    if isinstance(num_inv, int):
-        inventories = [num_inv]
-    else:
-        try:
-            inventories = list(map(int, num_inv.split(',')))
-        except ValueError:
-            p_log(f"Неверный формат searching_slots_bag={num_inv}", level='warning')
-            inventories = range(1, 5)
+    inventories = _parse_inventories(num_inv)
 
-    item_key_list = {}
+    item_key_list: Dict[str, list] = {}
     for i in inventories:
         url_inventory = f'{SERVER}/ajax/ajax/getInventory/?noCache={no_cache()}&inventory={i}&loc=character'
         resp = make_request(url_inventory)
 
         try:
             result = resp.json()
-            if resp.json()['result'] and result['inventory']:
+            if result['result'] and result['inventory']:
                 item_key_list[f"{i}"] = do_matrix_inventory(result['inventory'], result['inventorySize'])
         except ValueError:
             p_log("Ошибка ставки. Ошибка json(). Неверный запрос получения инвентаря", level='warning')
@@ -907,26 +900,34 @@ def get_item_loot(item_name: str) -> Optional[List[str]]:
 
 # ____________________________ Основная функция покупки ключа на рынке ____________________________________
 
-def move_item(how='buy',
-              name='key',
-              count_elements=None,
-              inventory_number=None,
-              rand=True) -> Optional[int]:
+def move_item(how: str = 'buy',
+              name: str = 'key',
+              count_elements: Optional[int] = None,
+              inventory_number: Optional[Union[int, str, Tuple[int, ...], List[int]]] = None,
+              rand: bool = True) -> Optional[int]:
     """
     Функция для покупки на рынке или перемещения предмета из сундука добычи
     :param how: Режим buy-покупка, loot-перемещение
     :param name: Название предмета. Для покупки только простой ключ. Для перемещения ring, key, christmas, points
     :param count_elements: Сколько предметов переместить. None — без ограничения
-    :param inventory_number: Номер сумки. Если None все сумки
+    :param inventory_number: Номер сумки. None — возьмет из searching_slots_bag
     :param rand: Рандомная ячейка в сумке для перемещения
     :return: Int or None
     """
     remainder = None
-    id_key = get_item_loot(name) if how == 'loot' else get_item_market()
+    inventory = (
+            get_inventory_slots(get_config_value('searching_slots_bag'))
+            if inventory_number is None
+            else get_inventory_slots(inventory_number)
+    )
+    id_key = (
+        get_item_loot(name)
+        if how == 'loot'
+        else get_item_market()
+    )
     if id_key:
         if count_elements is not None and count_elements > len(id_key):
             remainder = count_elements - len(id_key)
-        inventory = get_inventory_slots(inventory_number) or get_inventory_slots(get_config_value(key='searching_slots_bag'))
         free_coord = get_free_coord(inventory)
         items = id_key if count_elements is None else id_key[:count_elements]
         for item in items:

@@ -11,7 +11,7 @@ import time
 from datetime import datetime, timedelta
 from functools import wraps
 from pathlib import Path
-from typing import Optional, Any, Union, List, Dict
+from typing import Optional, Any, Union, List, Dict, Tuple
 from inspect import signature
 
 import psutil
@@ -1033,3 +1033,16 @@ def reload_setting_param(values: dict):
             current_value = getattr(setting, attr_name)
             if new_value != current_value:
                 setattr(setting, attr_name, new_value)
+
+
+def _parse_inventories(num_inv: Union[int, str, Tuple[int, ...], List[int]]) -> List[int]:
+    """Приводит входной аргумент к списку номеров инвентарей."""
+    if isinstance(num_inv, int):
+        return [num_inv]
+    if isinstance(num_inv, (tuple, list)):
+        return list(num_inv)
+    try:
+        return list(map(int, num_inv.split(',')))
+    except ValueError:
+        p_log(f"Неверный формат searching_slots_bag={num_inv}", level='warning')
+        return list(range(1, 5))
