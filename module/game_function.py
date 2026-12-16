@@ -926,7 +926,7 @@ def move_item(how='buy',
     if id_key:
         if count_elements is not None and count_elements > len(id_key):
             remainder = count_elements - len(id_key)
-        inventory = inventory_number or get_inventory_slots(get_config_value(key='searching_slots_bag'))
+        inventory = get_inventory_slots(inventory_number) or get_inventory_slots(get_config_value(key='searching_slots_bag'))
         free_coord = get_free_coord(inventory)
         items = id_key if count_elements is None else id_key[:count_elements]
         for item in items:
