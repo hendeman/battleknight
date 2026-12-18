@@ -13,6 +13,7 @@ from module.bot.config import *
 from module.bot.utils import load_allowed_users, save_allowed_users, read_last_lines
 
 ALLOWED_USERS = load_allowed_users(ALLOWED_USERS_FILE, CHAT_ID)
+_allowed_users_mtime = None
 
 is_running_run = False
 is_running_wm = False
@@ -23,6 +24,32 @@ last_positions = {
     'run': 0,
     'wm': 0
 }
+
+
+def _watch_allowed_users(interval=60):
+    global ALLOWED_USERS, _allowed_users_mtime
+    try:
+        _allowed_users_mtime = os.path.getmtime(ALLOWED_USERS_FILE)
+    except FileNotFoundError:
+        _allowed_users_mtime = None
+
+    while True:
+        time.sleep(interval)
+        try:
+            if os.path.exists(ALLOWED_USERS_FILE):
+                current_mtime = os.path.getmtime(ALLOWED_USERS_FILE)
+                if current_mtime != _allowed_users_mtime:
+                    new_users = load_allowed_users(ALLOWED_USERS_FILE, CHAT_ID)
+                    ALLOWED_USERS.clear()
+                    ALLOWED_USERS.update(new_users)
+                    _allowed_users_mtime = current_mtime
+                    logging.info(f"allowed_users.txt обновлён: {ALLOWED_USERS}")
+        except Exception as e:
+            logging.error(f"Ошибка наблюдения за allowed_users.txt: {e}")
+
+
+def start_allowed_users_watcher(interval=60):
+    threading.Thread(target=_watch_allowed_users, args=(interval,), daemon=True).start()
 
 
 def register_handlers(bot):
@@ -194,7 +221,8 @@ def register_handlers(bot):
                             for user_id in ALLOWED_USERS.copy():
                                 try:
                                     max_length = 1000
-                                    parts = [log_message[i:i + max_length] for i in range(0, len(log_message), max_length)]
+                                    parts = [log_message[i:i + max_length] for i in
+                                             range(0, len(log_message), max_length)]
                                     for part in parts:
                                         while True:  # Бесконечный цикл для повторных попыток
                                             try:
@@ -331,3 +359,5 @@ def register_handlers(bot):
         if message.chat.id == CHAT_ID:
             for user_id in ALLOWED_USERS:
                 bot.send_message(user_id, show_config())
+
+    start_allowed_users_watcher(interval=60)
