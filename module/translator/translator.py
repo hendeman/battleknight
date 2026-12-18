@@ -262,6 +262,6 @@ if __name__ == "__main__":
     # create_dictionary(FILE_NAME_RU, FILE_NAME_LANG)
     # read_dictionary()
     # add_read_dictionary('компаньон Черепашка надет', 'Turtle companion is on')
-    # for mes, val in read_dictionary(file=DICTIONARY_NOT_WORLDS).items():
-    #     print(f"{mes}: {val}")
-    print(process_text(f"Будет куплено кольцо с id=900959106"))
+    for mes, val in read_dictionary(file=DICTIONARY_NOT_WORLDS).items():
+        print(f"{mes}: {val}")
+    # print(process_text(f"Будет куплено кольцо с id=900959106"))
